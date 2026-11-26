@@ -969,7 +969,7 @@ class DSAApplication(QMainWindow):
         self.action_show_dsa.toggled.connect(self._sync_extra_visibility)
         self.action_show_eeg.toggled.connect(self._sync_extra_visibility)
 
-        action_open_eeg = QAction("Load EEG File (CSV)", self)
+        action_open_eeg = QAction("Load/Play EEG File (CSV)", self)
         action_open_eeg.triggered.connect(self._on_open_eeg_file_clicked)
         view_menu.addAction(action_open_eeg)
 
