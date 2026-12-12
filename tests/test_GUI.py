@@ -365,7 +365,7 @@ def test_play_eeg_file_reports_errors(dsa_app, tmp_path, monkeypatch):
 
 def test_file_samples_are_shown_only_while_playing(dsa_app, tmp_path, monkeypatch):
     appended = []
-    monkeypatch.setattr(dsa_app.eeg_view, "append_sample", appended.append)
+    monkeypatch.setattr(dsa_app.eeg_view, "append_samples", appended.extend)
     path = tmp_path / "eeg.csv"
     _write_test_eeg_csv(path, seconds=3)
 
@@ -934,3 +934,40 @@ def test_overview_rectangle_is_not_clipped_by_a_dark_theme_frame(qtbot):
         assert all(line.pen.style() == Qt.PenStyle.NoPen for line in overview.region.lines)
     finally:
         app.setStyleSheet("")
+
+
+def test_eeg_view_append_samples_matches_sample_by_sample_filtering(qtbot):
+    """One filter call per chunk gives the same trace as filtering each sample (incl. settling and gaps)."""
+    from scipy.signal import lfilter
+
+    view = EEGView(UserConfig())
+    qtbot.addWidget(view)
+    rng = np.random.default_rng(0)
+    values = (rng.standard_normal(400) * 20).tolist()
+    values[120] = float("nan")  # a gap resets the filter and restarts settling
+    values[300] = None  # skipped
+
+    expected = []
+    zi = np.zeros(len(view._view_filter_b) - 1, dtype=np.float32)
+    settle = view._view_filter_settle_samples
+    for value in values:
+        if value is None:
+            continue
+        if not np.isfinite(value):
+            expected.append(np.nan)
+            zi = np.zeros_like(zi)
+            settle = view._view_filter_settle_samples
+            continue
+        out, zi = lfilter(view._view_filter_b, [1.0], np.asarray([value], dtype=np.float32), zi=zi)
+        if settle > 0:
+            settle -= 1
+            expected.append(np.nan)
+        else:
+            expected.append(float(out[0]))
+
+    view.append_samples(values[:250])
+    view.append_samples(values[250:])
+    shown = [sample for _, sample in view._pending]
+    np.testing.assert_allclose(shown, expected, rtol=1e-5, atol=1e-4, equal_nan=True)
+    times = [t for t, _ in view._pending]
+    assert all(b > a for a, b in zip(times, times[1:]))
