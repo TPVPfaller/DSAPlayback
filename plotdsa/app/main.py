@@ -449,7 +449,13 @@ class DSAApplication(QMainWindow):
                 grid_layout.addWidget(view, *self._grid_cell(i)[:2])
                 # Sizes come from the stretch only, not from each view's size hint.
                 view.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
-                view.setMinimumHeight(min_height // n_rows)
+                # In a grid the bottom row also holds the time axis and the top row a margin:
+                # without room for them on top of the minimum, the plot is squeezed to nothing.
+                _, _, _, first_row, last_row = self._grid_cell(i)
+                extra = 0
+                if len(views) > 1:
+                    extra = (GRID_TOP_MARGIN if first_row else 0) + (GRID_BOTTOM_AXIS_HEIGHT if last_row else 0)
+                view.setMinimumHeight(min_height // n_rows + extra)
                 # One settings button per grid: every view's settings apply to all channels.
                 view.settings_button.setVisible(i == gear_index)
                 if i != gear_index:
@@ -548,6 +554,9 @@ class DSAApplication(QMainWindow):
             view._own_colorbar_width = view.colorbar.maximumWidth()
         view.colorbar.setVisible(show)
         view.colorbar.setMaximumWidth(view._own_colorbar_width if show else 0)
+        # Hidden, its margins must not set a minimum height either: in a grid of many
+        # channels that minimum is taller than the view, which cuts off the bottom of the DSA.
+        view.colorbar.setMinimumHeight(-1 if show else 0)
 
     @staticmethod
     def _set_channel_label(view, title, size_pt):
