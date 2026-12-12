@@ -1,7 +1,17 @@
+from functools import lru_cache
+
 import numpy as np
 from scipy.signal import welch, firwin, lfilter, detrend
 from scipy.signal.windows import dpss
 from .. import config
+
+
+@lru_cache(maxsize=8)
+def _dpss_tapers(nw, tw, k):
+    """DPSS tapers (K, nw): the same for every window, so compute them once."""
+    tapers, _ = dpss(nw, NW=tw, Kmax=k, return_ratios=True)
+    tapers.setflags(write=False)
+    return tapers
 
 
 class DSACalculator:
@@ -84,7 +94,7 @@ class DSACalculator:
 
         fs = config.SAMPLE_RATE_HZ
 
-        tapers, _ = dpss(nw, NW=TW, Kmax=K, return_ratios=True) # (K, nw)
+        tapers = _dpss_tapers(nw, TW, K) # (K, nw)
         spect = np.zeros((N, nw//2+1)) # N//2+1 because fft output is Hermitian-symmetric
 
         for i in range(N):
