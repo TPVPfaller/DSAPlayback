@@ -904,6 +904,30 @@ def test_short_window_never_cuts_off_the_bottom_of_the_dsas(dsa_app, tmp_path, q
         app.setStyleSheet("")
 
 
+@pytest.mark.parametrize("n_channels", [4, 10])
+def test_short_window_shows_every_dsa_of_a_grid_whole(dsa_app, tmp_path, qtbot, n_channels):
+    app = QApplication.instance()
+    app.setStyleSheet("QAbstractScrollArea { margin: 1px; border: 2px solid #3f4042; }")
+    try:
+        path = tmp_path / "eeg.csv"
+        _write_multi_channel_csv(path, n_channels, seconds=4)
+        assert dsa_app._load_eeg_file(str(path)) is True
+        views = [dsa_app.dsa_view] + dsa_app.extra_dsa_views
+        qtbot.waitUntil(lambda: all(v.isVisible() for v in views), timeout=2000)
+
+        dsa_app.resize(dsa_app.width(), config.MIN_WINDOW_HEIGHT)
+        qtbot.wait(50)
+        n_rows = len({v.y() for v in views})
+        for view in views:
+            # The plot, time axis included, fits inside its view instead of running off its bottom.
+            assert view.ci.geometry().bottom() <= view.height()
+            # The bottom row's time axis does not squeeze its plot below the others' minimum.
+            plot_height = view.plot.vb.sceneBoundingRect().height()
+            assert plot_height >= config.MIN_DSA_HEIGHT // n_rows - 2
+    finally:
+        app.setStyleSheet("")
+
+
 def test_eeg_settings_popup_in_grid_is_not_clipped_by_its_cell(dsa_app, tmp_path, qtbot):
     path = tmp_path / "four.csv"
     _write_multi_channel_csv(path, 4, seconds=4)
