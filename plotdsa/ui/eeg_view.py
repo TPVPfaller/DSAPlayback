@@ -468,30 +468,35 @@ class EEGView(pg.PlotWidget):
         self._sample_period = 1.0 / (config.SAMPLE_RATE_HZ * speed)
 
     def append_sample(self, val):
-        if val is None:
+        self.append_samples([val])
+
+    def append_samples(self, values):
+        """Filter a chunk of samples in one call (fast at high playback speeds) and queue them."""
+        samples = np.asarray([v for v in values if v is not None], dtype=np.float32)
+        if len(samples) == 0:
             return
 
-        sample = float(val)
-        if not np.isfinite(sample):
-            sample = np.nan
-            self._reset_view_filter_state()
-        else:
-            filtered_sample, self._view_filter_zi = lfilter(
-                self._view_filter_b,
-                [1.0],
-                np.asarray([sample], dtype=np.float32),
-                zi=self._view_filter_zi,
-            )
-            if self._view_filter_settle_remaining > 0:
-                self._view_filter_settle_remaining -= 1
-                sample = np.nan
-            else:
-                sample = float(filtered_sample[0])
+        shown = np.full(len(samples), np.nan, dtype=np.float32)
+        finite = np.isfinite(samples)
+        start = 0
+        # Filter each run of finite samples; a missing sample resets the filter as before.
+        for gap in [*np.flatnonzero(~finite), len(samples)]:
+            if gap > start:
+                filtered, self._view_filter_zi = lfilter(
+                    self._view_filter_b, [1.0], samples[start:gap], zi=self._view_filter_zi
+                )
+                settle = min(self._view_filter_settle_remaining, gap - start)
+                self._view_filter_settle_remaining -= settle
+                shown[start + settle:gap] = filtered[settle:]
+            if gap < len(samples):
+                self._reset_view_filter_state()
+            start = gap + 1
 
         now = time.perf_counter()
         last = self._pending[-1][0] if self._pending else now
-        scheduled = max(last + self._sample_period, now)
-        self._pending.append((scheduled, sample))
+        for sample in shown.tolist():
+            last = max(last + self._sample_period, now)
+            self._pending.append((last, sample))
 
     def _build_visible_curve_data(self, head):
         visible_mask = np.zeros(self.N, dtype=bool)

@@ -878,8 +878,7 @@ class DSAApplication(QMainWindow):
     def _on_file_samples(self, samples):
         if not self.player.is_playing or not self.eeg_view.isVisible():
             return
-        for value in samples:
-            self.eeg_view.append_sample(value)
+        self.eeg_view.append_samples(samples)
 
     def _on_extra_file_dsa_column(self, channel, ts, psd, steps):
         # Only stored here: the views are redrawn when channel 1's column of the same chunk arrives.
@@ -891,8 +890,7 @@ class DSAApplication(QMainWindow):
             return
         view = self.extra_eeg_views[channel - 1]
         if view.isVisible():
-            for value in samples:
-                view.append_sample(value)
+            view.append_samples(samples)
 
     def _append_dsa_steps(self, ts, psd, steps, view=None):
         view = view or self.dsa_view
