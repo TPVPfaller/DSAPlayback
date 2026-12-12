@@ -95,3 +95,23 @@ def test_minimum_supported_two_second_window_keeps_dsa_frequency_shape_for_both_
         assert np.isfinite(psd).all()
         peak_freq = config.FREQ_BINS[np.argmax(psd)]
         assert abs(peak_freq - 10.0) <= 1.0
+
+
+def test_multitaper_reuses_cached_tapers_with_identical_result():
+    from scipy.signal.windows import dpss
+    import calculations
+
+    calc = DSACalculator(window_sec=2)
+    signal = generate_sine(10, 2, config.SAMPLE_RATE_HZ, noise=0.1)
+    nw = config.N_PER_SEGMENT
+
+    calculations._dpss_tapers.cache_clear()
+    first = calc.multitaper_method(signal)
+    second = calc.multitaper_method(signal)
+    assert calculations._dpss_tapers.cache_info().hits >= 1
+
+    tapers, _ = dpss(nw, NW=1, Kmax=3, return_ratios=True)
+    power = np.abs(np.fft.rfft(tapers * signal[:nw], axis=1)) ** 2 / config.SAMPLE_RATE_HZ
+    power[:, 1:-1] *= 2
+    np.testing.assert_allclose(first, power.mean(axis=0))
+    np.testing.assert_array_equal(first, second)
