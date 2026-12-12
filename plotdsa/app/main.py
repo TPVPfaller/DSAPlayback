@@ -229,6 +229,22 @@ class DSAApplication(QMainWindow):
 
         return super().eventFilter(obj, event)
 
+    def event(self, event):
+        handled = super().event(event)
+        if event.type() == QEvent.Type.LayoutRequest:
+            self._fit_minimum_height()
+        return handled
+
+    def _fit_minimum_height(self):
+        """
+        Never let the window get shorter than its content needs. The explicit minimum size
+        overrides the layout's, and below the layout's minimum Qt squeezes the DSA area under
+        the views' minimum heights, which cuts off the bottom of the DSAs (low frequencies).
+        """
+        needed = max(config.MIN_WINDOW_HEIGHT, self.minimumSizeHint().height())
+        if self.minimumHeight() != needed:
+            self.setMinimumHeight(needed)
+
     def _init_ui(self):
         self.dsa_view = DSAView(self.user_config, self._on_config_change, self._on_zoom_change)
         self.psd_view = PSDView(self.user_config)
