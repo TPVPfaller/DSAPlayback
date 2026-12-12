@@ -882,20 +882,26 @@ def test_channel_grid_cells_are_equal_and_only_lined_after_reloading(dsa_app, tm
 
 @pytest.mark.parametrize("n_channels", [1, 4])
 def test_short_window_never_cuts_off_the_bottom_of_the_dsas(dsa_app, tmp_path, qtbot, n_channels):
-    path = tmp_path / "eeg.csv"
-    _write_multi_channel_csv(path, n_channels, seconds=4)
-    assert dsa_app._play_eeg_file(str(path)) is True  # the playback bar takes extra height
-    dsa_app.player.stop()
-    views = [dsa_app.dsa_view] + dsa_app.extra_dsa_views
-    qtbot.waitUntil(lambda: all(v.isVisible() for v in views), timeout=2000)
+    # The app always runs in the dark theme, whose frames make the content taller.
+    app = QApplication.instance()
+    app.setStyleSheet("QAbstractScrollArea { margin: 1px; border: 2px solid #3f4042; }")
+    try:
+        path = tmp_path / "eeg.csv"
+        _write_multi_channel_csv(path, n_channels, seconds=4)
+        assert dsa_app._play_eeg_file(str(path)) is True  # the playback bar takes extra height
+        dsa_app.player.stop()
+        views = [dsa_app.dsa_view] + dsa_app.extra_dsa_views
+        qtbot.waitUntil(lambda: all(v.isVisible() for v in views), timeout=2000)
 
-    dsa_app.resize(dsa_app.width(), config.MIN_WINDOW_HEIGHT)
-    qtbot.wait(50)
-    assert dsa_app.height() >= dsa_app.minimumSizeHint().height()
-    for view in views:
-        bottom = view.mapTo(dsa_app.dsa_grid, view.rect().bottomLeft()).y()
-        assert bottom < dsa_app.dsa_grid.height()  # the time axis and lowest frequencies show
-    assert dsa_app.dsa_area.height() >= dsa_app.dsa_area.minimumSizeHint().height()
+        dsa_app.resize(dsa_app.width(), config.MIN_WINDOW_HEIGHT)
+        qtbot.wait(50)
+        assert dsa_app.height() >= dsa_app.minimumSizeHint().height()
+        for view in views:
+            bottom = view.mapTo(dsa_app.dsa_grid, view.rect().bottomLeft()).y()
+            assert bottom < dsa_app.dsa_grid.height()  # the time axis and lowest frequencies show
+        assert dsa_app.dsa_area.height() >= dsa_app.dsa_area.minimumSizeHint().height()
+    finally:
+        app.setStyleSheet("")
 
 
 def test_eeg_settings_popup_in_grid_is_not_clipped_by_its_cell(dsa_app, tmp_path, qtbot):
