@@ -1,4 +1,4 @@
-﻿# PlotDSA - EEG Density Spectral Array (DSA) Viewer
+﻿# DSAPlayback - EEG Density Spectral Array (DSA) Viewer
 
 DSAPlayback is the playback version of PlotDSA: a PySide6 application that visualizes 
 recorded EEG data from CSV files, featuring a Density Spectral Array (DSA) heatmap 

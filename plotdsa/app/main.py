@@ -1019,7 +1019,7 @@ class DSAApplication(QMainWindow):
             - EEG files should be sampled at <b>{config.SAMPLE_RATE_HZ} Hz</b>
         </p>
         <p style="font-size:12pt;">
-            - More info: <a href="https://github.com/TPVPfaller/PlotDSA">GitHub</a>
+            - More info: <a href="https://github.com/TPVPfaller/DSAPlayback">GitHub</a>
         </p>
         """
         self._show_message("Information", text)
